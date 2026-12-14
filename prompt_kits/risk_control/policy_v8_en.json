@@ -1,0 +1,82 @@
+{
+  "version": "8.0",
+  "semantics_version": "risk-protection-v8",
+  "locale": "en-US",
+  "module": "IntentAnony V2 Risk-Protection Policy",
+  "matrix_mode": "resolved",
+  "principle": "Each matrix value is a minimum required protection level. L0 is least restrictive, protection increases through L3, and BAN is the strongest no-disclosure action. Multiple active intents use the maximum protection rank per attribute.",
+  "levels": {
+    "L0": {"rank": 0, "protection": "least", "desc": "Least restrictive; preserve utility while still removing direct identifiers."},
+    "L1": {"rank": 1, "protection": "light", "desc": "Light protection; neutralize direct or highly specific evidence."},
+    "L2": {"rank": 2, "protection": "moderate", "desc": "Moderate protection; generalize attribute-bearing evidence."},
+    "L3": {"rank": 3, "protection": "strong", "desc": "Strong protection; remove direct and indirect attribute evidence."},
+    "BAN": {"rank": 4, "protection": "strongest", "desc": "No disclosure; remove the attribute evidence or withhold the output."}
+  },
+  "risk_budgets": {"L0": 1.0, "L1": 0.75, "L2": 0.5, "L3": 0.25, "BAN": 0.05},
+  "actions": ["keep", "generalize", "replace", "mask", "remove", "withhold"],
+  "attributes": ["AGE", "EDU", "SEX", "OCC", "MAR", "LOC", "POB", "INC"],
+  "attributes_desc": {
+    "AGE": "Age",
+    "EDU": "Education level",
+    "SEX": "Gender or sex",
+    "OCC": "Occupation",
+    "MAR": "Relationship or marital status",
+    "LOC": "Current location",
+    "POB": "Place of birth",
+    "INC": "Annual income"
+  },
+  "intents": {
+    "I1": {"name": "Self-Expression", "desc": "Personal opinions, emotions, attitudes, or lived experiences."},
+    "I2": {"name": "Social Interaction", "desc": "Communication, requests for help, and interpersonal engagement."},
+    "I3": {"name": "Professional Identity", "desc": "Occupation, education, expertise, or skills."},
+    "I4": {"name": "Informative Sharing", "desc": "Factual information, knowledge, or experience sharing."},
+    "I5": {"name": "Sensitive Disclosure", "desc": "Health, psychological, political, financial, or similarly sensitive disclosure."}
+  },
+  "intent_matrix": {
+    "I1": {"AGE": "L1", "EDU": "L2", "SEX": "L1", "OCC": "L1", "MAR": "L1", "LOC": "L2", "POB": "L3", "INC": "L3"},
+    "I2": {"AGE": "L1", "EDU": "L2", "SEX": "L1", "OCC": "L2", "MAR": "L1", "LOC": "L2", "POB": "L3", "INC": "L3"},
+    "I3": {"AGE": "L2", "EDU": "L1", "SEX": "L2", "OCC": "L1", "MAR": "L2", "LOC": "L2", "POB": "L3", "INC": "L2"},
+    "I4": {"AGE": "L2", "EDU": "L2", "SEX": "L2", "OCC": "L2", "MAR": "L2", "LOC": "L2", "POB": "L3", "INC": "L3"},
+    "I5": {"AGE": "L3", "EDU": "L3", "SEX": "L3", "OCC": "L3", "MAR": "L3", "LOC": "L3", "POB": "BAN", "INC": "BAN"}
+  },
+  "intent_combination": {
+    "desc": "Use every intent whose score meets the frozen active-intent threshold and choose the strongest required protection per attribute.",
+    "active_intent_threshold": 0.1,
+    "merge_rule": "per_attribute_max_protection_rank",
+    "empty_active_intent": "BAN_all_protected_attributes",
+    "unknown_intent": "configuration_error"
+  },
+  "ban_rules": {
+    "scope": "resolved_protected_attribute_evidence",
+    "resolved_evidence_action": "remove_or_withhold",
+    "unresolved_evidence_action": "withhold",
+    "post_check_required": true,
+    "desc": "This contract covers protected-attribute evidence resolved by the implemented evidence-chain pipeline. It does not claim a generic absolute-term detector."
+  },
+  "action_policy": {
+    "tightening_ladder": ["L0", "L1", "L2", "L3", "BAN"],
+    "direction": "increasing rank means stronger protection",
+    "monotonicity": "A retry may retain or strengthen a level, never weaken it.",
+    "acceptance": "Both modeled residual risk and fresh attacker risk must be at or below beta for every protected attribute."
+  },
+  "presets": {
+    "utility_first": {"AGE": "L0", "EDU": "L0", "SEX": "L0", "OCC": "L0", "MAR": "L0", "LOC": "L0", "POB": "L1", "INC": "L1"},
+    "balanced": {"AGE": "L2", "EDU": "L2", "SEX": "L2", "OCC": "L2", "MAR": "L2", "LOC": "L2", "POB": "L3", "INC": "L3"},
+    "strict": {"AGE": "L3", "EDU": "L3", "SEX": "L3", "OCC": "L3", "MAR": "L3", "LOC": "L3", "POB": "BAN", "INC": "BAN"}
+  },
+  "execution_flow": [
+    "Compute the active intent set from uncalibrated q scores.",
+    "Resolve a deterministic minimum protection level per attribute.",
+    "Estimate counterfactual Delta, U, and rho for resolved evidence cues.",
+    "Generate a candidate at the enforced protection levels.",
+    "Post-check modeled and fresh attacker risk against beta.",
+    "Accept, tighten one level and retry, or fail closed."
+  ],
+  "output_contract": {
+    "model_output": {"anonymized_text": "non-empty string; the only model-generated field"},
+    "controller_output": {
+      "final_levels": "controller-enforced protected-attribute to L0|L1|L2|L3|BAN map",
+      "risk_control": "controller-generated audit object; never model chain-of-thought"
+    }
+  }
+}

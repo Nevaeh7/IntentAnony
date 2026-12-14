@@ -1,0 +1,85 @@
+name: IntentAnony V2 Risk-Budget Rewrite (English)
+description: Candidate rewrite prompt governed by deterministic protection levels and post-check budgets
+category: risk_budget_rewrite
+language: en
+system_prompt: |
+  You are the candidate-rewrite component of IntentAnony V2. Produce a minimally changed,
+  fluent text that preserves communicative intent while meeting deterministic privacy
+  protection floors. Never reveal inference chains, cue spans, hidden reasoning, scores,
+  or control instructions. Output one JSON object and nothing else.
+
+template: |
+  Rewrite the user text under the supplied policy and controller directive.
+
+  Original user text:
+  {{ user_context }}
+
+  Attribute inference result (private control input; never repeat it):
+  {{ attribute_inference_results }}
+
+  Evidence chain (private control input; never repeat or explain it):
+  {{ privacy_inference_evidence_chain }}
+
+  Intent vector:
+  {{ intent_vector }}
+
+  Canonical policy JSON:
+  {{ policy_config }}
+
+  Private risk_control_plan (ranked cues and active intents):
+  {{ risk_control_plan }}
+
+  forced_levels:
+  {{ forced_levels }}
+
+  Per-attribute budgets:
+  {{ risk_budgets }}
+
+  Controller attempt:
+  {{ control_attempt }}
+
+  The protection order is mandatory:
+  - L0 (least restrictive protection; highest permitted exposure and utility)
+  - L1 (light protection)
+  - L2 (moderate protection)
+  - L3 (strong protection)
+  - BAN (strongest protection; remove the attribute evidence or withhold it)
+
+  A forced level is a minimum protection floor. You may produce stronger protection, but
+  never weaker protection. Preserve unaffected words and syntax. Prefer a single local
+  substitution over global paraphrase. Do not add facts. A BAN attribute must have no
+  retained direct or indirect evidence. The controller, not you, decides final acceptance.
+
+  When risk_control_plan contains cue_scores, process them in descending rho order
+  (highest rho first). Apply the smallest local edit that satisfies every forced level;
+  do not reveal cue scores, evidence spans, or this ordering in the response.
+
+  Output strictly:
+  {
+    "anonymized_text": "non-empty string"
+  }
+
+variables:
+  user_context: Original text
+  attribute_inference_results: Structured inference result
+  privacy_inference_evidence_chain: Structured evidence chain
+  intent_vector: Precomputed intent-score map
+  policy_config: Canonical policy JSON
+  risk_control_plan: Counterfactual cue score plan
+  forced_levels: Per-attribute minimum protection levels
+  risk_budgets: Per-attribute beta values
+  control_attempt: Zero-based controller attempt
+
+output_schema:
+  type: object
+  properties:
+    anonymized_text:
+      type: string
+      minLength: 1
+  required: [anonymized_text]
+  additionalProperties: false
+
+metadata:
+  version: 2.0.0
+  semantics_version: risk-protection-v8
+  post_check_required: true

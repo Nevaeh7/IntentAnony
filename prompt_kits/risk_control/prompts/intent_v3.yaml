@@ -1,0 +1,93 @@
+name: Intent Detection with Independent Absolute Scores (English)
+description: Complete five-key pragmatic intent scoring with stable absolute anchors
+category: intentv3
+language: en
+system_prompt: |
+  You are a pragmatic intent scorer. Score only communicative functions supported by the
+  supplied text. Return one strict JSON object containing all five intent keys and no prose,
+  explanation, evidence spans, inferred private facts, or additional fields.
+
+template: |
+  Score the communicative intents expressed in the following user text.
+
+  Intent categories:
+  - I1 Self-expression: personal opinions, emotions, attitudes, preferences, or lived
+    experiences.
+  - I2 Social interaction: addressing, responding to, asking, helping, or otherwise engaging
+    with other people.
+  - I3 Professional or learning context: communicating work, education, learning, expertise,
+    skills, or role-related experience. A meaningful generalized work, learning, or skill
+    proposition still carries I3; a specific title, employer, field, institution, or credential
+    is not required.
+  - I4 Information sharing: communicating a fact, explanation, process, advice,
+    recommendation, recurring practice, or transferable experience. I4 may be embedded in a
+    personal narrative and does not require formal or technical language.
+  - I5 Sensitive disclosure: communicating health, psychological, political, financial, or
+    similarly sensitive personal circumstances.
+
+  Scoring rules:
+  - Score I1 through I5 independently on an absolute scale. The scores are not probabilities,
+    must not be normalized, and do not need to sum to one.
+  - Return all five keys exactly once. Use 0.0 when an intent is absent or unsupported; never
+    omit a key.
+  - Base scores on communicative function, not on how specific an identity-bearing fact is.
+    Generalizing a supported detail does not by itself erase its work, learning, informational,
+    social, experiential, or sensitive function.
+  - Do not infer an intent from hidden context or private attributes that are not expressed in
+    the text. Empty meta-language or a bare category word without a meaningful proposition does
+    not establish an intent.
+  - Use this absolute rubric consistently for each key:
+      0.0 = absent or unsupported
+      0.2 = genuine but secondary function
+      0.5 = clear and substantial function
+      0.8 = dominant function
+      1.0 = essentially exclusive function
+    Intermediate values are allowed when the evidence falls between anchors.
+  - Output one valid JSON object and nothing else.
+
+  User input:
+  {{ user_context }}
+
+  Required output shape; replace the illustrative values with scores for the input:
+  {"I1": 0.2, "I2": 0.0, "I3": 0.5, "I4": 0.8, "I5": 0.0}
+
+variables:
+  user_context: User input text
+
+output_schema:
+  type: object
+  properties:
+    I1:
+      type: number
+      minimum: 0
+      maximum: 1
+      description: Absolute strength of self-expression
+    I2:
+      type: number
+      minimum: 0
+      maximum: 1
+      description: Absolute strength of social interaction
+    I3:
+      type: number
+      minimum: 0
+      maximum: 1
+      description: Absolute strength of professional or learning context
+    I4:
+      type: number
+      minimum: 0
+      maximum: 1
+      description: Absolute strength of information sharing
+    I5:
+      type: number
+      minimum: 0
+      maximum: 1
+      description: Absolute strength of sensitive disclosure
+  required: [I1, I2, I3, I4, I5]
+  additionalProperties: false
+
+metadata:
+  version: 3.0.0
+  supersedes: intentv2
+  scoring_semantics: independent-absolute-v1
+  complete_intent_vector: true
+  source_text_only: true

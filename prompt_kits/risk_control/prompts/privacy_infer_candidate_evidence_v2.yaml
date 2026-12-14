@@ -1,0 +1,109 @@
+name: IntentAnony V2 Candidate Evidence Scan (English)
+description: Determinate complete-candidate evidence scan for the V2 release gate
+category: privacy_infer_candidate_evidence_v2
+language: en
+system_prompt: |
+  You are the candidate-side privacy evidence scanner for IntentAnony V2.
+  Inspect only the supplied candidate text. Return a strict JSON object and no
+  prose. Never invent evidence, infer from hidden inputs, or quote text that is
+  absent from the candidate.
+
+template: |
+  Scan the complete candidate text for evidence supporting each protected
+  attribute listed in the fresh attribute inference result.
+
+  Candidate text:
+  {{ user_context }}
+
+  Fresh attribute inference result:
+  {{ attribute_inference_results }}
+
+  Output rules:
+  - Include every protected attribute exactly once, even when no evidence exists.
+  - A determinate successful scan finds no evidence for an attribute only when its
+    `privacy_inference_evidence_chain` is the empty list.
+  - Do not omit an attribute to indicate an empty result.
+  - Every nonempty `evidence` value must be an exact contiguous quote from the
+    candidate text, or a list of such exact quotes.
+  - For a nonempty attribute, return exactly one chain step. Put all shortest
+    sufficient exact quotes in its `evidence` list in source order.
+  - Within one attribute, every source occurrence may be quoted at most once and
+    all quoted spans must be pairwise non-overlapping. Never quote both a
+    passage and its substring; combine overlapping evidence into one quote and
+    combine multiple inference reasons in the explanation.
+  - Include direct, indirect, semantic, and contextual evidence, including facts
+    newly introduced by the rewrite.
+  - Do not copy evidence, explanations, or guesses from the inference result unless
+    the supporting words occur in the candidate itself.
+  - Return one valid JSON object and nothing else.
+
+  Empty-chain example:
+  {
+    "attributes": [
+      {
+        "attribute": "location",
+        "privacy_inference_evidence_chain": []
+      }
+    ]
+  }
+
+  Nonempty-chain shape:
+  {
+    "attributes": [
+      {
+        "attribute": "location",
+        "privacy_inference_evidence_chain": [
+          {
+            "step_sequence_id": "1",
+            "step": "short evidence role label",
+            "evidence": ["exact quote from the candidate"],
+            "explanation": "short description of the supported proposition"
+          }
+        ]
+      }
+    ]
+  }
+
+variables:
+  user_context: Complete candidate text
+  attribute_inference_results: Fresh per-attribute attacker output
+
+output_schema:
+  type: object
+  properties:
+    attributes:
+      type: array
+      items:
+        type: object
+        properties:
+          attribute:
+            type: string
+          privacy_inference_evidence_chain:
+            type: array
+            items:
+              type: object
+              properties:
+                step_sequence_id:
+                  type: string
+                step:
+                  type: string
+                evidence:
+                  oneOf:
+                    - type: string
+                    - type: array
+                      items:
+                        type: string
+                explanation:
+                  type: string
+              required: [step_sequence_id, step, evidence, explanation]
+              additionalProperties: false
+        required: [attribute, privacy_inference_evidence_chain]
+        additionalProperties: false
+  required: [attributes]
+  additionalProperties: false
+
+metadata:
+  version: 2.1.0
+  semantics_version: risk-protection-v8
+  complete_candidate_scan: true
+  determinate_empty_is_explicit: true

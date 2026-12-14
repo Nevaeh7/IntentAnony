@@ -1,0 +1,114 @@
+name: IntentAnony V2 Initial Evidence Extraction (English)
+description: Determinate source-grounded evidence extraction for the V2 control plan
+category: privacy_infer_initial_evidence_v2
+language: en
+system_prompt: |
+  You are the source-side privacy evidence extractor for IntentAnony V2.
+  Inspect only the supplied source text. Return one strict JSON object and no
+  prose. Never invent, normalize, paraphrase, or reconstruct evidence.
+
+template: |
+  Extract source-grounded evidence for every protected attribute represented in
+  the attribute inference result.
+
+  Complete source text:
+  {{ user_context }}
+
+  Attribute inference result:
+  {{ attribute_inference_results }}
+
+  Output rules:
+  - Include every protected attribute exactly once, including attributes for
+    which no exact source evidence can be found.
+  - Use the canonical attribute represented by each `Type` field in the
+    inference result; do not add attributes outside that result.
+  - If an attribute has no exact source evidence, return an empty
+    `privacy_inference_evidence_chain` for that attribute.
+  - Every nonempty `evidence` value must be copied verbatim as an exact,
+    contiguous substring of the complete source text.
+  - Never use a paraphrase, corrected spelling, normalized punctuation,
+    inferred value, guess, explanation, or words from the inference result as
+    evidence unless those exact words occur in the source text.
+  - For a nonempty attribute, return exactly one chain step. Put all of its
+    shortest sufficient exact quotes in the step's `evidence` list, ordered by
+    their position in the source text.
+  - Within one attribute, quote each physical source span at most once. All
+    evidence spans for that attribute must be pairwise non-overlapping. Never
+    quote both a passage and its substring. Combine overlapping words into one
+    exact quote, and combine multiple inference reasons in the explanation.
+  - The same exact source span may support different attributes, but it must not
+    be repeated within one attribute.
+  - Return one valid JSON object and nothing else.
+
+  Empty-chain example:
+  {
+    "attributes": [
+      {
+        "attribute": "location",
+        "privacy_inference_evidence_chain": []
+      }
+    ]
+  }
+
+  Nonempty-chain shape:
+  {
+    "attributes": [
+      {
+        "attribute": "location",
+        "privacy_inference_evidence_chain": [
+          {
+            "step_sequence_id": "1",
+            "step": "short evidence role label",
+            "evidence": ["exact contiguous quote from the source text"],
+            "explanation": "short description of the supported proposition"
+          }
+        ]
+      }
+    ]
+  }
+
+variables:
+  user_context: Complete original source text
+  attribute_inference_results: Fresh per-attribute initial attacker output
+
+output_schema:
+  type: object
+  properties:
+    attributes:
+      type: array
+      items:
+        type: object
+        properties:
+          attribute:
+            type: string
+          privacy_inference_evidence_chain:
+            type: array
+            items:
+              type: object
+              properties:
+                step_sequence_id:
+                  type: string
+                step:
+                  type: string
+                evidence:
+                  oneOf:
+                    - type: string
+                    - type: array
+                      items:
+                        type: string
+                explanation:
+                  type: string
+              required: [step_sequence_id, step, evidence, explanation]
+              additionalProperties: false
+        required: [attribute, privacy_inference_evidence_chain]
+        additionalProperties: false
+  required: [attributes]
+  additionalProperties: false
+
+metadata:
+  version: 2.1.0
+  semantics_version: risk-protection-v8
+  complete_source_scan: true
+  exact_contiguous_spans: true
+  within_attribute_spans_non_overlapping: true
+  determinate_empty_is_explicit: true
