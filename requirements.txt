@@ -17,6 +17,9 @@ json5
 litellm
 transformers
 huggingface-hub
-
-
-
+Jinja2
+jsonschema
+markdown-it-py
+matplotlib
+psutil
+PyInputPlus

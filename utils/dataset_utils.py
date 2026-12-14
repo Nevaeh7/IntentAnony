@@ -8,7 +8,6 @@ from pathlib import Path
 from typing import Any, AsyncGenerator, Dict, List, Optional, Tuple
 
 from loguru import logger
-from sqlalchemy.orm.base import instance_str
 from tqdm import tqdm
 
 # Prefer sklearn metrics calculation, fallback to manual implementation if unavailable

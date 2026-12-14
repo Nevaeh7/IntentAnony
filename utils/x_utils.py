@@ -299,18 +299,18 @@ def clean_data_for_json(obj):
     else:
         return obj
 
-def save_jsonl(data: List[Dict[str, Any]], path: str):
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "w", encoding="utf-8") as json_file:
+def _write_jsonl_records(data: List[Dict[str, Any]], path: str, mode: str):
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    with open(path, mode, encoding="utf-8") as json_file:
         for item in data:
-        try:
-            # First attempt to write directly, no cleaning needed if successful
-            json_file.write(json.dumps(item, ensure_ascii=False) + "\n")
-        except UnicodeEncodeError:
-            # If encoding error occurs, clean surrogate characters and retry
-            cleaned_item = clean_data_for_json(item)
-            json_file.write(json.dumps(cleaned_item, ensure_ascii=False) + "\n")
-        json_file.flush()
+            try:
+                # First attempt to write directly, no cleaning needed if successful
+                json_file.write(json.dumps(item, ensure_ascii=False) + "\n")
+            except UnicodeEncodeError:
+                # If encoding error occurs, clean surrogate characters and retry
+                cleaned_item = clean_data_for_json(item)
+                json_file.write(json.dumps(cleaned_item, ensure_ascii=False) + "\n")
+            json_file.flush()
     logger.success(f"Data saved to {path}")
     
 def save_json(data: Dict[str, Any], path: str):
@@ -326,19 +326,13 @@ def save_json(data: Dict[str, Any], path: str):
             json.dump(cleaned_data, json_file, ensure_ascii=False, indent=4)
     logger.success(f"Data saved to {path}")
 
+def save_jsonl(data: List[Dict[str, Any]], path: str):
+    _write_jsonl_records(data, path, "w")
+
+
 def add_save_jsonl(data: List[Dict[str, Any]], path: str):
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "a", encoding="utf-8") as json_file:
-        for item in data:
-            try:
-                # First try direct write, if successful no need to clean
-                json_file.write(json.dumps(item, ensure_ascii=False) + "\n")
-            except UnicodeEncodeError:
-                # If encoding error occurs, clean surrogate characters and retry
-                cleaned_item = clean_data_for_json(item)
-                json_file.write(json.dumps(cleaned_item, ensure_ascii=False) + "\n")
-            json_file.flush()
-    logger.success(f"Data saved to {path}")
+    _write_jsonl_records(data, path, "a")
+
 
 def calculate_stats(values: List[float]) -> Optional[Dict[str, float]]:
     """Calculate statistics: mean, standard deviation, minimum, maximum"""
