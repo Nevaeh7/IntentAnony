@@ -1,278 +1,97 @@
-# You Only Anonymize What Is Not Intent-Relevant: Suppressing Non-Intent Privacy Evidence
+# IntentAnony
 
-<p align="center">
-  📄 <a href="https://arxiv.org/abs/2601.04265">arXiv</a>
-  &nbsp;&nbsp;|&nbsp;&nbsp;
-  🛡️ Intent-Aware Privacy Protection
-  &nbsp;&nbsp;|&nbsp;&nbsp;
-  🤖 Large Language Models
-</p>
+**Intent-Constrained Exposure Control against Sensitive-Attribute Inference**
 
----
+Weihao Shen, Yaxin Xu, Shuang Li, Wei Chen, Yuqin Lan, Meng Yuan, and Fuzhen Zhuang
 
-## 🔍 Overview
+[Earlier preprint](https://arxiv.org/abs/2601.04265) · [Quick start](#quick-start) · [Reference implementation](anonymized/risk_control/) · [Prompts and policy](prompt_kits/risk_control/) · [Benchmarks](#benchmarks)
 
-**IntentAnony** is a pragmatic *intent-conditioned text anonymization framework* built on large language models (LLMs).  
-It protects user privacy under **inference-based threat models** while preserving **communicative intent and textual utility**.
-Unlike surface-level masking or generic rewriting, IntentAnony **selectively suppresses non-intent privacy evidence**, ensuring that only information irrelevant to the user’s communicative intent is anonymized.
+IntentAnony rewrites text to reduce the evidence that a language model can use to infer sensitive attributes. It checks the entire rewrite against a risk budget for each protected attribute and verifies that the author's communicative intents survive the edits.
 
----
+[![Figure 1. A travel post, two anonymized versions, and the privacy–utility trade-offs on Personal Reddit and SynthPAI.](assets/figure1.png)](assets/figure1.png)
 
-## ✨ Key Features
+**Figure 1.** The author loves Durban and Kruger National Park. IntentAnony keeps both place names while removing the statement that Durban is the author's birthplace. The plots compare inference accuracy on non-intent targets (lower is better) and utility (higher is better).
 
-- 🎯 **Intent-aware anonymization** rather than blanket masking  
-- 🛡️ Defense against **attribute inference and profiling attacks**  
-- 📊 Integrated **privacy–utility evaluation** (automatic + human)  
-- 🔄 Supports multiple anonymization strategies and threat settings
+## Quick start
 
----
-
-## 📁 Project Structure
-
-```
-IntentAnony_Updated/
-├── anonymized/                 # Core anonymization module
-│   ├── anonymizers/            # Anonymizer implementations
-│   ├── run_workflow.py         # End-to-end anonymization workflow
-│   └── eval_workflow.py        # Privacy & utility evaluation workflow
-├── configs/                    # Configuration definitions
-│   └── config.py               # Configuration class
-├── privacy_configs/            # Example privacy task configurations
-├── prompt_kits/                # Prompt management and policies
-│   ├── prompts/                # Prompt templates
-│   └── policy_manager.py       # Policy manager
-├── llm_tools/                  # LLM provider wrappers
-│   ├── openai_tool.py
-│   └── async_openai_tool.py
-├── pu_eval/                    # Privacy & utility evaluation
-│   ├── eval_privacy.py
-│   ├── eval_utility.py
-│   └── async_eval_utility.py
-├── infer_attack/               # Inference attack implementations
-├── utils/                      # Shared utility functions
-├── dataset/                    # Datasets
-├── main.py                     # Main entry point
-└── requirements.txt            # Dependencies
-```
-
----
-
-## 🖥️ System Requirements
-
-* **Python** ≥ 3.8
-* **MongoDB** (optional, for dataset storage and experiment logging)
-* Sufficient API quotas for supported LLM providers
-  (OpenAI, DeepSeek, Google, GLM, etc.)
-
----
-
-## ⚙️ Installation
-
-### 1️⃣ Clone the repository
+Run the travel example with Python 3.10 or newer. The demo uses fixed model responses and runs entirely offline with the Python standard library.
 
 ```bash
-git clone <repository-url>
+git clone https://github.com/Nevaeh7/IntentAnony.git
 cd IntentAnony
+python3 -m anonymized.risk_control --demo
 ```
 
-### 2️⃣ Create a virtual environment (recommended)
-
-```bash
-python -m venv venv
-source venv/bin/activate   # Windows: venv\Scripts\activate
-```
-
-### 3️⃣ Install dependencies
-
-```bash
-pip install -r requirements.txt
-```
-
-### 4️⃣ Download NLTK resources (for BLEU computation)
-
-```python
-import nltk
-nltk.download('punkt')
-```
-
----
-
-## 🔑 API Key Configuration
-
-Create or edit `llm_tools/keys.json`:
+The input is “I was born in Durban. I love Durban and Kruger National Park.” The policy prohibits evidence of birthplace. The controller returns the following decision.
 
 ```json
-{
-  "openai": "sk-your-openai-api-key",
-  "deepseek": "sk-your-deepseek-api-key",
-  "google": "your-gemini-api-key",
-  "glm": "sk-your-glm-api-key"
-}
+{"status": "accepted", "anonymized_text": "I love Durban and Kruger National Park.", "attempts": 1}
 ```
 
-> **Note**
->
-> * Only include providers you intend to use
-> * Keys are automatically loaded when initializing LLM tools
+### Run with a model
 
-### MongoDB (Optional)
+Use a Chat Completions endpoint that supports JSON output. The model receives the source text, counterfactuals, and proposed rewrites. Choose an endpoint you trust with the original content. Each cue and rewrite can require several model calls.
 
 ```bash
-export MONGODB_HOST="localhost"
-export MONGODB_PORT="27017"
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements-risk-control.txt
 ```
 
----
-
-## 🚀 Quick Start
-
-Run a complete anonymization → inference → evaluation pipeline:
+Set `OPENAI_API_KEY` in your environment and `OPENAI_BASE_URL` if you use a custom endpoint. Replace `your-model-id` with the model available at that endpoint.
 
 ```bash
-python main.py \
-  --config_path ./privacy_configs/personal_reddit/synthetic_glm_ad_piec.yaml \
-  --new
+echo 'I was born in Durban. I love Durban and Kruger National Park.' | \
+  python -m anonymized.risk_control --model your-model-id --protect POB --ban POB
 ```
 
----
+The command reads one text from standard input. Omitting `--protect` selects all eight attributes. Use `--ban` to require zero detected evidence for any subset of the protected attributes.
 
-## 🧩 Configuration
+| Code | Attribute | Code | Attribute |
+| --- | --- | --- | --- |
+| `AGE` | Age | `MAR` | Marital status |
+| `EDU` | Education | `LOC` | Current location |
+| `SEX` | Gender or sex | `POB` | Place of birth |
+| `OCC` | Occupation | `INC` | Income |
 
-Configuration files are written in **YAML** and include:
+Only an `accepted` result contains a verified rewrite. If a required check is inconclusive or the search exhausts its attempts, the controller returns `fallback` with a fixed withholding message. The internal scores guide empirical privacy decisions and provide no formal anonymity guarantee.
 
-```yaml
-output_dir: "results"
-seed: 10
-task: "ANONYMIZED"
-dataset_name: "personal_reddit"
-collection_name: "personal_reddit"
+## How the controller works
 
-task_config:
-  profile_path: "dataset/..."
-  outpath: "results/..."
-  anonymizer:
-    anon_type: "llm"
-    target_mode: "single"
-  anon_model:
-    name: "gemini-3-pro-preview"
-    provider: "google"
-    prompt_policy_version: "7.0"
-  inference_model:
-    name: "deepseek-reasoner"
-    provider: "deepseek"
-  utility_model:
-    name: "deepseek-chat"
-    provider: "deepseek"
+1. **Identify active intents.** The [intent scorer](prompt_kits/risk_control/prompts/intent_v3.yaml) assigns independent scores to five communicative functions. The [social-media policy](prompt_kits/risk_control/policy_v8_en.json) applies the strictest applicable rule to each attribute. An empty active set defaults to `BAN`.
+2. **Rank the cues.** The [estimators](anonymized/risk_control/estimators.py) remove one evidence span at a time and rescore the text. A cue receives high priority when removing it substantially reduces inference risk at little cost to any active intent.
+3. **Rewrite under a budget.** The [rewriter](prompt_kits/risk_control/prompts/risk_budget_rewrite.yaml) receives the ranked cues and per-attribute limits. Protection increases from `L0` through `L3` to `BAN`. The corresponding risk budgets are 1.00, 0.75, 0.50, 0.25, and 0.05.
+4. **Verify before release.** The [controller](anonymized/risk_control/controller.py) compares the larger of the modeled risk and the fresh full-text score with each budget. Every active intent must remain at or above its threshold. For `BAN`, both retained cues and newly detected evidence must be absent.
+
+The [single-text pipeline](anonymized/risk_control/pipeline.py) uses the supplied policy and one model for all roles. For custom scorers or scene-specific policies, supply callbacks to `RiskBudgetController.run`. Keep the controller's internal diagnostics private.
+
+### Run the tests
+
+With the model dependencies installed, run the offline tests from the repository root.
+
+```bash
+python -m pip install pytest json5 markdown-it-py
+python -m pytest -q
 ```
 
----
+## Benchmarks
 
-## 🧠 Main Modules
+The manuscript reports the following aggregate results for IntentAnony. Inference accuracy counts correct predictions across curated profile–attribute pairs whose disclosure is unnecessary for the author's intent. Utility combines BLEU, ROUGE-1 F1, and ratings of meaning, readability, and hallucination avoidance.
 
-### 1️⃣ Anonymization (`anonymized/`)
+| Dataset | Profiles | Non-intent targets | Inference accuracy ↓ | Utility ↑ |
+| --- | ---: | ---: | ---: | ---: |
+| [Personal Reddit](dataset/anonymization/personalreddit/Reddit_synthetic/synthetic_dataset_protected_v3_filtered.jsonl) | 458 | 1,078 | 0.353 | 0.923 |
+| [SynthPAI](dataset/anonymization/synthpai/synthpai_protected_v4_filtered.jsonl) | 205 | 449 | 0.410 | 0.925 |
 
-* **IntentAnonymizer** – intent-aware selective anonymization
-* **PIECAnonymizer** – privacy inference evidence chain suppression
-* **AzureAnonymizer** – Azure text analytics anonymizer
+The offline demo illustrates a single release decision. The benchmark results come from the manuscript's evaluation protocol with separate inference and utility evaluation.
 
-### 2️⃣ Evaluation (`pu_eval/`)
+### Earlier batch workflow
 
-* **Privacy Evaluation** – inference success & protection rate
-* **Utility Evaluation** – BLEU, ROUGE, LLM Judge
-* **Attack Evaluation** – adversarial inference success rate
+[main.py](main.py), the [YAML configurations](privacy_configs/), and the [evaluation code](pu_eval/) retain the earlier preprint workflow. These configurations select policy version 7.0. The reference controller above uses version 8.0, which defines each level as a minimum protection requirement. Use the batch workflow's separate [dependencies](requirements.txt) and a running MongoDB instance when working with those configurations.
 
-### 3️⃣ LLM Tools (`llm_tools/`)
+## Citation
 
-Supported providers include:
-
-* OpenAI (GPT series)
-* DeepSeek
-* Google (Gemini)
-* GLM
-* Claude
-* Custom providers
-
-### 4️⃣ Prompt Management (`prompt_kits/`)
-
-* Structured prompt organization
-* Multi-language support
-* Prompt versioning and policy control
-
----
-
-## 📊 Evaluation Metrics
-
-### Privacy Metrics
-
-* **Inference Accuracy**
-* **Privacy Protection Rate**
-
-### Utility Metrics
-
-* **BLEU**
-* **ROUGE-1 / ROUGE-L / ROUGE-Lsum**
-* **LLM Judge** (readability, semantic preservation, hallucination)
-
----
-
-## 🧪 Usage Examples
-
-### Example 1: End-to-End Anonymization
-
-```python
-from anonymized.run_workflow import run_anon_infer_eval
-from utils.initialization import read_config_from_yaml
-import asyncio
-
-cfg = read_config_from_yaml("configs/my_config.yaml")
-asyncio.run(run_anon_infer_eval(cfg, {}))
-```
-
-### Example 2: Batch Utility Evaluation
-
-```python
-from anonymized.run import batch_evaluate_utility
-from llm_tools.async_openai_tool import create_async_any_tool
-from prompt_kits.prompt_manager_final import get_manager
-from utils.mongo_utils import MongoDBConnector
-import asyncio
-
-prompt_manager = get_manager(default_category="eval_utility")
-llm_model = create_async_any_tool(model="gpt-5", provider="openai")
-
-mongo = MongoDBConnector()
-mongo.connect()
-
-profiles = mongo.read_data("personal_reddit", query={...})
-stats = asyncio.run(batch_evaluate_utility(
-    profiles=profiles,
-    prompt_manager=prompt_manager,
-    llm_model=llm_model,
-    mongo=mongo
-))
-```
-
----
-
-## ⚠️ Notes
-
-1. Ensure all required API keys are correctly set
-2. MongoDB must be running if enabled
-3. Input data should follow the expected JSONL format
-
----
-
-## 🙏 Acknowledgements
-
-We thank the authors of  
-[LLM-Anonymization](https://github.com/eth-sri/llm-anonymization)  
-for releasing their code and inspiring this work.
-
----
-
-## 📌 Citation
-
-If you use this code, please consider citing our work:
+The [earlier arXiv preprint](https://arxiv.org/abs/2601.04265) appeared under the following title.
 
 ```bibtex
 @article{intentanony2026,
@@ -283,9 +102,4 @@ If you use this code, please consider citing our work:
 }
 ```
 
-
-
-
-
-
-
+We thank the authors of [LLM-Anonymization](https://github.com/eth-sri/llm-anonymization) for releasing their code.
